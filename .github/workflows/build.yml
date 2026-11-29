@@ -41,7 +41,10 @@ jobs:
                   targetCompatibility JavaVersion.VERSION_17
               }
           }
-          dependencies { implementation 'com.google.mlkit:translate:17.0.3' }
+          dependencies {
+              implementation 'com.google.mlkit:translate:17.0.3'
+              implementation 'com.google.mlkit:language-id:17.0.6'
+          }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
@@ -121,7 +124,7 @@ jobs:
               @Override
               protected void onResume() {
                   super.onResume();
-                  info.setText("1. Pulsa Activar y acepta los permisos.\n2. Abre Netflix, Hulu o Disney.\n3. La barra de subtítulos flota encima. Arrástrala para moverla.\n\nLa primera vez necesita internet para bajar el traductor.");
+                  info.setText("1. Pulsa Activar y acepta los permisos.\n2. Abre Netflix, Hulu o Disney.\n3. Los subtítulos aparecen encima, sin tapar los botones.\n\nLa primera vez necesita internet para bajar el traductor.");
               }
 
               void iniciar() {
@@ -162,33 +165,44 @@ jobs:
           import android.content.Intent;
           import android.content.pm.ServiceInfo;
           import android.graphics.PixelFormat;
+          import android.media.AudioFormat;
+          import android.media.AudioRecord;
+          import android.media.MediaRecorder;
           import android.os.Build;
           import android.os.Bundle;
           import android.os.Handler;
           import android.os.IBinder;
           import android.os.Looper;
+          import android.os.ParcelFileDescriptor;
           import android.speech.RecognitionListener;
           import android.speech.RecognizerIntent;
           import android.speech.SpeechRecognizer;
+          import android.text.TextUtils;
           import android.view.Gravity;
-          import android.view.MotionEvent;
           import android.view.WindowManager;
           import android.widget.TextView;
+          import com.google.mlkit.nl.languageid.LanguageIdentification;
+          import com.google.mlkit.nl.languageid.LanguageIdentifier;
           import com.google.mlkit.nl.translate.TranslateLanguage;
           import com.google.mlkit.nl.translate.Translation;
           import com.google.mlkit.nl.translate.Translator;
           import com.google.mlkit.nl.translate.TranslatorOptions;
+          import java.io.FileOutputStream;
           import java.util.ArrayList;
 
           public class OverlayService extends Service {
+              static final int RATE = 16000;
               WindowManager wm;
               TextView tv;
-              WindowManager.LayoutParams lp;
               SpeechRecognizer sr;
               Translator tr;
+              LanguageIdentifier idioma = LanguageIdentification.getClient();
               Handler h = new Handler(Looper.getMainLooper());
-              boolean activo = false;
+              volatile boolean activo = false;
               int turno = 0;
+              AudioRecord grabadora;
+              Thread hilo;
+              ParcelFileDescriptor[] tubo;
               Runnable ocultar = () -> { if (tv != null) tv.setText(""); };
 
               @Override public IBinder onBind(Intent i) { return null; }
@@ -203,10 +217,10 @@ jobs:
                   tr = Translation.getClient(new TranslatorOptions.Builder()
                       .setSourceLanguage(TranslateLanguage.ENGLISH)
                       .setTargetLanguage(TranslateLanguage.SPANISH).build());
-                  tv.setText("Preparando traductor…");
+                  mostrar("Preparando traductor…");
                   tr.downloadModelIfNeeded()
-                      .addOnSuccessListener(v -> { tv.setText("Escuchando…"); escuchar(); })
-                      .addOnFailureListener(e -> tv.setText("Necesito internet la primera vez para bajar el traductor."));
+                      .addOnSuccessListener(v -> { mostrar("Escuchando…"); escuchar(); })
+                      .addOnFailureListener(e -> mostrar("Necesito internet la primera vez para bajar el traductor."));
                   return START_STICKY;
               }
 
@@ -227,67 +241,122 @@ jobs:
               void barra() {
                   wm = getSystemService(WindowManager.class);
                   tv = new TextView(this);
-                  tv.setTextSize(20);
+                  tv.setTextSize(19);
                   tv.setTextColor(0xFFFFFFFF);
-                  tv.setBackgroundColor(0xB0000000);
-                  tv.setPadding(32, 16, 32, 16);
+                  tv.setBackgroundColor(0x00000000);
+                  tv.setShadowLayer(8, 0, 0, 0xFF000000);
                   tv.setGravity(Gravity.CENTER);
-                  tv.setShadowLayer(4, 0, 0, 0xFF000000);
-                  lp = new WindowManager.LayoutParams(
-                      WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                  tv.setMaxLines(2);
+                  tv.setEllipsize(TextUtils.TruncateAt.START);
+                  tv.setPadding(24, 0, 24, 0);
+                  WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                      WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
-                  lp.gravity = Gravity.BOTTOM;
-                  lp.y = 120;
-                  final float[] d = new float[2];
-                  tv.setOnTouchListener((v, e) -> {
-                      if (e.getAction() == MotionEvent.ACTION_DOWN) { d[0] = e.getRawY(); d[1] = lp.y; }
-                      else if (e.getAction() == MotionEvent.ACTION_MOVE) {
-                          lp.y = (int) (d[1] - (e.getRawY() - d[0]));
-                          wm.updateViewLayout(tv, lp);
-                      }
-                      return true;
-                  });
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                      PixelFormat.TRANSLUCENT);
+                  lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                  lp.y = 200;
+                  lp.alpha = 0.8f;
                   wm.addView(tv, lp);
               }
 
-              void escuchar() {
-                  if (!activo) return;
-                  if (sr == null) {
-                      sr = SpeechRecognizer.createSpeechRecognizer(this);
-                      sr.setRecognitionListener(new RecognitionListener() {
-                          public void onReadyForSpeech(Bundle p) {}
-                          public void onBeginningOfSpeech() {}
-                          public void onRmsChanged(float r) {}
-                          public void onBufferReceived(byte[] b) {}
-                          public void onEndOfSpeech() {}
-                          public void onEvent(int t, Bundle p) {}
-                          public void onPartialResults(Bundle r) { traducir(r); }
-                          public void onResults(Bundle r) { traducir(r); h.postDelayed(() -> escuchar(), 100); }
-                          public void onError(int e) {
-                              if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { tv.setText("Falta el permiso de micrófono."); return; }
-                              if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) { sr.cancel(); h.postDelayed(() -> escuchar(), 600); }
-                              else h.postDelayed(() -> escuchar(), 250);
-                          }
-                      });
-                  }
+              void mostrar(String t) {
+                  if (tv == null) return;
+                  if (t.length() > 110) t = "…" + t.substring(t.length() - 110);
+                  tv.setText(t);
+              }
+
+              Intent intento() {
                   Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                   i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                   i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
                   i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
                   i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-                  try { sr.startListening(i); } catch (Exception ex) { h.postDelayed(() -> escuchar(), 500); }
+                  return i;
+              }
+
+              void escuchar() {
+                  if (!activo) return;
+                  if (sr != null) sr.destroy();
+                  sr = SpeechRecognizer.createSpeechRecognizer(this);
+                  sr.setRecognitionListener(new RecognitionListener() {
+                      public void onReadyForSpeech(Bundle p) {}
+                      public void onBeginningOfSpeech() {}
+                      public void onRmsChanged(float r) {}
+                      public void onBufferReceived(byte[] b) {}
+                      public void onEndOfSpeech() {}
+                      public void onEvent(int t, Bundle p) {}
+                      public void onPartialResults(Bundle r) { traducir(r); }
+                      public void onSegmentResults(Bundle r) { traducir(r); }
+                      public void onEndOfSegmentedSession() { reiniciar(300); }
+                      public void onResults(Bundle r) { traducir(r); reiniciar(300); }
+                      public void onError(int e) {
+                          if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { mostrar("Falta el permiso de micrófono."); return; }
+                          reiniciar(800);
+                      }
+                  });
+                  Intent i = intento();
+                  if (Build.VERSION.SDK_INT >= 33 && abrirMicrofono()) {
+                      i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, tubo[0]);
+                      i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
+                      i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT);
+                      i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE);
+                      i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE);
+                  }
+                  try { sr.startListening(i); } catch (Exception ex) { reiniciar(1000); }
+              }
+
+              void reiniciar(long ms) {
+                  h.removeCallbacksAndMessages("r");
+                  h.postAtTime(() -> { cerrarMicrofono(); escuchar(); }, "r", android.os.SystemClock.uptimeMillis() + ms);
+              }
+
+              boolean abrirMicrofono() {
+                  try {
+                      int tam = Math.max(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), 3200) * 2;
+                      grabadora = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, tam);
+                      if (grabadora.getState() != AudioRecord.STATE_INITIALIZED) { grabadora.release(); grabadora = null; return false; }
+                      tubo = ParcelFileDescriptor.createPipe();
+                      final FileOutputStream sale = new FileOutputStream(tubo[1].getFileDescriptor());
+                      final AudioRecord g = grabadora;
+                      g.startRecording();
+                      hilo = new Thread(() -> {
+                          byte[] buf = new byte[3200];
+                          try {
+                              while (activo && g.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+                                  int n = g.read(buf, 0, buf.length);
+                                  if (n > 0) sale.write(buf, 0, n);
+                              }
+                          } catch (Exception ignored) {}
+                      });
+                      hilo.start();
+                      return true;
+                  } catch (Exception e) {
+                      cerrarMicrofono();
+                      return false;
+                  }
+              }
+
+              void cerrarMicrofono() {
+                  try { if (grabadora != null) { grabadora.stop(); grabadora.release(); } } catch (Exception ignored) {}
+                  grabadora = null;
+                  try { if (tubo != null) { tubo[0].close(); tubo[1].close(); } } catch (Exception ignored) {}
+                  tubo = null;
               }
 
               void traducir(Bundle r) {
                   ArrayList<String> m = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                   if (m == null || m.isEmpty() || m.get(0).trim().isEmpty()) return;
+                  final String txt = m.get(0);
                   final int mio = ++turno;
-                  tr.translate(m.get(0)).addOnSuccessListener(t -> {
-                      if (mio != turno || tv == null) return;
-                      tv.setText(t);
-                      h.removeCallbacks(ocultar);
-                      h.postDelayed(ocultar, 5000);
+                  idioma.identifyLanguage(txt).addOnSuccessListener(lang -> {
+                      if (mio != turno || !"en".equals(lang)) return;
+                      tr.translate(txt).addOnSuccessListener(t -> {
+                          if (mio != turno) return;
+                          mostrar(t);
+                          h.removeCallbacks(ocultar);
+                          h.postDelayed(ocultar, 4000);
+                      });
                   });
               }
 
@@ -296,7 +365,9 @@ jobs:
                   activo = false;
                   h.removeCallbacksAndMessages(null);
                   if (sr != null) sr.destroy();
+                  cerrarMicrofono();
                   if (tr != null) tr.close();
+                  idioma.close();
                   if (tv != null) wm.removeView(tv);
                   tv = null;
                   super.onDestroy();
@@ -318,4 +389,3 @@ jobs:
           tag_name: v${{ github.run_number }}
           name: Subtitulos ES v${{ github.run_number }}
           files: app/build/outputs/apk/debug/app-debug.apk
-          
