@@ -1,0 +1,320 @@
+name: Compilar app de subtitulos
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Crear el proyecto
+        run: |
+          mkdir -p app/src/main/java/com/leudys/subtitulos
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "Subtitulos"
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2g
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.leudys.subtitulos'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.leudys.subtitulos'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          dependencies { implementation 'com.google.mlkit:translate:17.0.3' }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <queries>
+                  <intent><action android:name="android.speech.RecognitionService"/></intent>
+              </queries>
+              <application android:label="Subtítulos ES" android:theme="@android:style/Theme.Material">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <service android:name=".OverlayService" android:exported="false"
+                      android:foregroundServiceType="microphone"/>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/leudys/subtitulos/MainActivity.java <<'EOF'
+          package com.leudys.subtitulos;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import java.util.ArrayList;
+
+          public class MainActivity extends Activity {
+              TextView info;
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  LinearLayout l = new LinearLayout(this);
+                  l.setOrientation(LinearLayout.VERTICAL);
+                  l.setPadding(48, 96, 48, 48);
+                  l.setGravity(Gravity.CENTER_HORIZONTAL);
+                  TextView t = new TextView(this);
+                  t.setText("Subtítulos en español");
+                  t.setTextSize(26);
+                  l.addView(t);
+                  info = new TextView(this);
+                  info.setTextSize(16);
+                  info.setPadding(0, 32, 0, 32);
+                  l.addView(info);
+                  Button start = new Button(this);
+                  start.setText("▶ Activar subtítulos");
+                  start.setTextSize(20);
+                  start.setOnClickListener(v -> iniciar());
+                  l.addView(start);
+                  Button stop = new Button(this);
+                  stop.setText("■ Quitar subtítulos");
+                  stop.setOnClickListener(v -> {
+                      Intent i = new Intent(this, OverlayService.class);
+                      i.setAction("STOP");
+                      startService(i);
+                  });
+                  l.addView(stop);
+                  setContentView(l);
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  info.setText("1. Pulsa Activar y acepta los permisos.\n2. Abre Netflix, Hulu o Disney.\n3. La barra de subtítulos flota encima. Arrástrala para moverla.\n\nLa primera vez necesita internet para bajar el traductor.");
+              }
+
+              void iniciar() {
+                  ArrayList<String> faltan = new ArrayList<>();
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                      faltan.add(Manifest.permission.RECORD_AUDIO);
+                  if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                      faltan.add(Manifest.permission.POST_NOTIFICATIONS);
+                  if (!faltan.isEmpty()) {
+                      requestPermissions(faltan.toArray(new String[0]), 1);
+                      return;
+                  }
+                  if (!Settings.canDrawOverlays(this)) {
+                      info.setText("Activa \"Mostrar sobre otras apps\" para Subtítulos ES, vuelve aquí y pulsa Activar otra vez.");
+                      startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                      return;
+                  }
+                  Intent i = new Intent(this, OverlayService.class);
+                  if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+                  info.setText("¡Listo! Ya puedes abrir tu película.");
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int c, String[] p, int[] r) {
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) iniciar();
+                  else info.setText("Sin permiso de micrófono no puede escuchar. Pulsa Activar otra vez.");
+              }
+          }
+          EOF
+          cat > app/src/main/java/com/leudys/subtitulos/OverlayService.java <<'EOF'
+          package com.leudys.subtitulos;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.graphics.PixelFormat;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.IBinder;
+          import android.os.Looper;
+          import android.speech.RecognitionListener;
+          import android.speech.RecognizerIntent;
+          import android.speech.SpeechRecognizer;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.WindowManager;
+          import android.widget.TextView;
+          import com.google.mlkit.nl.translate.TranslateLanguage;
+          import com.google.mlkit.nl.translate.Translation;
+          import com.google.mlkit.nl.translate.Translator;
+          import com.google.mlkit.nl.translate.TranslatorOptions;
+          import java.util.ArrayList;
+
+          public class OverlayService extends Service {
+              WindowManager wm;
+              TextView tv;
+              WindowManager.LayoutParams lp;
+              SpeechRecognizer sr;
+              Translator tr;
+              Handler h = new Handler(Looper.getMainLooper());
+              boolean activo = false;
+              int turno = 0;
+              Runnable ocultar = () -> { if (tv != null) tv.setText(""); };
+
+              @Override public IBinder onBind(Intent i) { return null; }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int id) {
+                  if (intent != null && "STOP".equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
+                  if (activo) return START_STICKY;
+                  activo = true;
+                  avisoFijo();
+                  barra();
+                  tr = Translation.getClient(new TranslatorOptions.Builder()
+                      .setSourceLanguage(TranslateLanguage.ENGLISH)
+                      .setTargetLanguage(TranslateLanguage.SPANISH).build());
+                  tv.setText("Preparando traductor…");
+                  tr.downloadModelIfNeeded()
+                      .addOnSuccessListener(v -> { tv.setText("Escuchando…"); escuchar(); })
+                      .addOnFailureListener(e -> tv.setText("Necesito internet la primera vez para bajar el traductor."));
+                  return START_STICKY;
+              }
+
+              void avisoFijo() {
+                  NotificationManager nm = getSystemService(NotificationManager.class);
+                  nm.createNotificationChannel(new NotificationChannel("s", "Subtítulos", NotificationManager.IMPORTANCE_LOW));
+                  Intent stop = new Intent(this, OverlayService.class).setAction("STOP");
+                  PendingIntent pi = PendingIntent.getService(this, 0, stop, PendingIntent.FLAG_IMMUTABLE);
+                  Notification n = new Notification.Builder(this, "s")
+                      .setContentTitle("Subtítulos en español activos")
+                      .setContentText("Toca para quitarlos")
+                      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                      .setContentIntent(pi).setOngoing(true).build();
+                  if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+                  else startForeground(1, n);
+              }
+
+              void barra() {
+                  wm = getSystemService(WindowManager.class);
+                  tv = new TextView(this);
+                  tv.setTextSize(20);
+                  tv.setTextColor(0xFFFFFFFF);
+                  tv.setBackgroundColor(0xB0000000);
+                  tv.setPadding(32, 16, 32, 16);
+                  tv.setGravity(Gravity.CENTER);
+                  tv.setShadowLayer(4, 0, 0, 0xFF000000);
+                  lp = new WindowManager.LayoutParams(
+                      WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+                  lp.gravity = Gravity.BOTTOM;
+                  lp.y = 120;
+                  final float[] d = new float[2];
+                  tv.setOnTouchListener((v, e) -> {
+                      if (e.getAction() == MotionEvent.ACTION_DOWN) { d[0] = e.getRawY(); d[1] = lp.y; }
+                      else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                          lp.y = (int) (d[1] - (e.getRawY() - d[0]));
+                          wm.updateViewLayout(tv, lp);
+                      }
+                      return true;
+                  });
+                  wm.addView(tv, lp);
+              }
+
+              void escuchar() {
+                  if (!activo) return;
+                  if (sr == null) {
+                      sr = SpeechRecognizer.createSpeechRecognizer(this);
+                      sr.setRecognitionListener(new RecognitionListener() {
+                          public void onReadyForSpeech(Bundle p) {}
+                          public void onBeginningOfSpeech() {}
+                          public void onRmsChanged(float r) {}
+                          public void onBufferReceived(byte[] b) {}
+                          public void onEndOfSpeech() {}
+                          public void onEvent(int t, Bundle p) {}
+                          public void onPartialResults(Bundle r) { traducir(r); }
+                          public void onResults(Bundle r) { traducir(r); h.postDelayed(() -> escuchar(), 100); }
+                          public void onError(int e) {
+                              if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { tv.setText("Falta el permiso de micrófono."); return; }
+                              if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) { sr.cancel(); h.postDelayed(() -> escuchar(), 600); }
+                              else h.postDelayed(() -> escuchar(), 250);
+                          }
+                      });
+                  }
+                  Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                  i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                  i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
+                  i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                  i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+                  try { sr.startListening(i); } catch (Exception ex) { h.postDelayed(() -> escuchar(), 500); }
+              }
+
+              void traducir(Bundle r) {
+                  ArrayList<String> m = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                  if (m == null || m.isEmpty() || m.get(0).trim().isEmpty()) return;
+                  final int mio = ++turno;
+                  tr.translate(m.get(0)).addOnSuccessListener(t -> {
+                      if (mio != turno || tv == null) return;
+                      tv.setText(t);
+                      h.removeCallbacks(ocultar);
+                      h.postDelayed(ocultar, 5000);
+                  });
+              }
+
+              @Override
+              public void onDestroy() {
+                  activo = false;
+                  h.removeCallbacksAndMessages(null);
+                  if (sr != null) sr.destroy();
+                  if (tr != null) tr.close();
+                  if (tv != null) wm.removeView(tv);
+                  tv = null;
+                  super.onDestroy();
+              }
+          }
+          EOF
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Compilar APK
+        run: gradle assembleDebug --no-daemon
+      - name: Publicar APK para descargar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Subtitulos ES v${{ github.run_number }}
+          files: app/build/outputs/apk/debug/app-debug.apk
