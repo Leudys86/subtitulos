@@ -1,4 +1,4 @@
-name: Compilar app de subtitulos
+0lname: Compilar app de subtitulos
 on:
   push:
   workflow_dispatch:
@@ -318,3 +318,4 @@ jobs:
           tag_name: v${{ github.run_number }}
           name: Subtitulos ES v${{ github.run_number }}
           files: app/build/outputs/apk/debug/app-debug.apk
+          
