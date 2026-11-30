@@ -11,6 +11,7 @@ jobs:
       - name: Crear el proyecto
         run: |
           mkdir -p app/src/main/java/com/leudys/subtitulos
+          echo 'MIIJ/gIBAzCCCagGCSqGSIb3DQEHAaCCCZkEggmVMIIJkTCCBagGCSqGSIb3DQEHAaCCBZkEggWVMIIFkTCCBY0GCyqGSIb3DQEMCgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUMMCsEFEJ36VTMMlWrIFlLM4TB3baHZuv+AgInEAIBIDAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQY1Xh8njormGi03zfptriPQSCBND05+H0AHULUCrVJ9ppJ0MwnT2h+VB8F59bzh6sP7klMmCkaXTgcs5e6Xa0NXgGd0E/rSS8Hl0O1FNmfZMsUbEfWRzIETZSzAnDVqwGhLGv9eMAE4AKmoD6LjCXPtATMmtFN7xAeUfko8lB2iVpECHl2+52apy9dJOHC2xgG3D2MWzn0cWE/sOOIqAoESWO6wZF2dKASZBNuBajAX8Wt5XKCXDr3JDrxwCimoFNL4JEAiwcOAbDEiMxEdqy7xyGnbfhofPWV4VmwjhKC8InFZvXJ2LjaGeOhAGscrkyapuRZsfHsenDW+jouszHG/R+yt2Rar072cga9P9SNSNM10UlshZHgb3ZyPIPkLWJVh/j9htG3hrZXgDLZ8OzdRzH+EAPuD67XOdVvxkzRTvfZLUoxJOBJSCK+QQglLfiNQOYu34ZZnGjVwEGCi2eeW2OCa8+HmCs9TD30ZK9D4CUsaLq9SyXkhrdHkX+Nxe6cEs7ydDuoAPbQg0/dfL4UVaQ7mG4LaBW+gLxdc7ejMJMBWKAK0tWCQLfDRSCNxpMJck3SrtDsqsFkUEaUqgr3cdc5EmqO/Ohs+yJmtMRn90r4hotuG6ZoMlr8KUq3+hs0fG+6CaG5KU/Tf8mQs2HS8RScqoW/VCurRO8t+DylgBPqcHhb4FaS7XBQvVWclT3YZLFB/XGr9Gp8tPrGnT6cZzFyto74gsoSJjMJTPHYUKqMj8nyDbyrFQHc1Yl3njkHDw1Owuf/mJuXBEBsnKoIsdSWH4SJ4h4z5nob7fOXZiXgQM8egIyoGJmi5AQGVBIr1g8NnlSC9l6sZBF0bzh0hrniodQw4JHTefYLzgGfYiCDWChqkijDGtDJIwIfKaVI0MLMCT72ECepsVeYoUOl5ucDOthIeqod/yJ3X7M22bqTp9nSs5yG/y6v9BDtTItWaR6ewnX+q0xYIOR/TLBBSoBEwT0PhS5bIqoaNhNz6vCqwQYQ5Jg86KAwqMNQtzWn/PZ3JNVtUL59Qe4lormPukhcpr91IWrMTlOD0sHFjywUK929CKIzRXU+AMudGYAsB/dkRsNZFHKcm4dTLfPNUAwhZEQu3moaTYIpyucjpQ5xjBLVg19/EhwosmatUpQisSc9CQ8tfjq/gPs3a+LXITS2ld/f0LCYupAaxps5W2/OeICRM56IlSAfqCNy5VlUzaryHEVNufbR0Dt2H/H+jd3KgAsynDHH0YftVIG8Y17mRniljZEOInI+busGcp9DN07FX4Mh5T3UZXd4uKoLa/PV5TGNehiPLpfrpM72IVsC8oJBgnBxGkqDc+4RHINVMxgZDfA3C4ukCBYXOKB4W0aKH2djSiw2jyODgxNeCQ/+cizBnkXeE4DMN2dhL3eXI1/dwq6oda+eWRJlfJriDubQ0M2byAKFM4ls5SE3FgIJADc/oOU5SWJ3l7zv30rmNPBlqqYa38190OcLXiVtfj9+Ji3KVhQexOw8DHUiw0ATIpI4wc3fHbTRcdbjgmhMNTsu8lRza1TPHko0hBE9q4VHgqD0ukscblfJ62yXlPNyJXMot9qpyHWhPp3drBvBtTm8g61HIY3pXT0m4iJmJCOX43Ah80TdCYmGNT+wGUDkGYMYja07Z8MhJOm8/J+1s9vGDE6MBUGCSqGSIb3DQEJFDEIHgYAYQBwAHAwIQYJKoZIhvcNAQkVMRQEElRpbWUgMTc5NTk5NzE5ODE3ODCCA+EGCSqGSIb3DQEHBqCCA9IwggPOAgEAMIIDxwYJKoZIhvcNAQcBMGYGCSqGSIb3DQEFDTBZMDgGCSqGSIb3DQEFDDArBBSbRTU0MSSpdTPAKbm5gNOgBxvdgwICJxACASAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEEBDGm2WxJ4eBAb1QJuqZNbaAggNQfhW6n5WNDcyr6eCNdY7k20z2oBnqjzOSU5pw7FdrWKYQfOh1E8fEdhYaY3woxKmFuOE1aJ82uFm/FlejKQdOswu1A0VSz6cg4wiFV5gZ9puSY1dT1EKJ2CUVu5liRHHAR05AdncH30fJMbwOdQcVVF83+jU276ikDudewaW+3Z2KdTq2LWf+E6srBmCCW2PGBR4K/ZGcK75URR0fKx27QJJVzVMIJIUBT06L07klyoBQe8f2ckG/VmSwbKYvYKQogAjMgQmo3sUGOsbav03cFVk5Plbe625AOFVVqB5QvojTAdRovNp2q4e1Uu2m5yxcboA718ct0OBH7nE+3KfkeiziSWGE69JpUGy05nEMoYWzOeI5yjcVFJDhFMPPqdJiA+TwV49sqSVW3FrfgPMhz9fXiac/R6EQyFTAaZmzQzO+WeMyomY+1x/5z+VLr0K2omVk9D8meXC2FigIiToXbUSb8+mIRG0shW/F0zuuPFm8g25MgRBS+1vfVG4f3TWY1ZsNnSotvraGjUBuAUHpYIyXp/8OJm96c3Ek5KFqjBtEJas8NVmCRTIpNefn2rbNNhGgqw7eGavh+0NT5G/w5ZYqSVkjC8ik7mNF7C16JyGjNw+rmh1C+IbNuj85NDGklFUNRMGNNwqB0Ju/1zvvvnBBzcBr1G1AMtYclM2vXcdfg44Q6UVDPg49uOnMON8Ik4JfcVFadacId5nL2dwRcRXamDPSpZah6ULcAU9HVSrudGNRCsqWLXuPoDJn7D9DCT0n0XAvemIsK346Y/piPH+8uXXpo5dxQAYbi6Edui/MmV3wAhp1ZiH78p/v7pXVHkHdNvKl9S3oioK0tW7DMHRhlfO8mTpOcHibr5XkWRzydr/RrYe4dGorzvOzkdVIkFxOFU+M07GlobhGY8IoAnOkhKdi1UlVTU/C9jvL3gFszW00dae0tRj7tuWOHsEH0uWH/bxlsQRx5fBcmnkl/IlkAcVQYOp/oi+NO6SoBi2O9sMtZj1D9U8SPHR1g7cXxUh2pO68qxkCrDMe34nubAXs7cO3C+e3txhyjfDOODnVTEUX71690C9KXza5dIOkcecbDWXY2XF4YtYdBtmtT6m6j2fN3bC43WkXbF94GSswTTAxMA0GCWCGSAFlAwQCAQUABCAjsh1VNB5vTmmMRLILUfDEX8qkRLN08Mvtlt/GveAUUwQUHpuYwbuKilE/e9/Fjac+OdPP3pkCAicQ' | base64 -d > app/firma.jks
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -33,9 +34,18 @@ jobs:
                   applicationId 'com.leudys.subtitulos'
                   minSdk 26
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 3
+                  versionName '3.0'
               }
+              signingConfigs {
+                  fija {
+                      storeFile file('firma.jks')
+                      storePassword 'subtitulos'
+                      keyAlias 'app'
+                      keyPassword 'subtitulos'
+                  }
+              }
+              buildTypes { debug { signingConfig signingConfigs.fija } }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
